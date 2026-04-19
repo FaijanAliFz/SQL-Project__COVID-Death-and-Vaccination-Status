@@ -1,158 +1,227 @@
-Select *
-From PortfolioProject.dbo.CovidDeaths
-Where continent is not null
-order by 3,4
-
---Select *
---From PortfolioProject.dbo.CovidVaccinations
---order by 3,4
-
--- Select Data that we are going to be using
-
-select location, date, total_cases, total_deaths, population
-from PortfolioProject..CovidDeaths
-order by 1,2
+/* =========================================================
+   1. Preview COVID Deaths Data
+========================================================= */
+SELECT *
+FROM PortfolioProject.dbo.CovidDeaths
+WHERE continent IS NOT NULL
+ORDER BY location, date;
 
 
--- Looking at Total Cases vs Total Deaths
--- Shows likelihood of dyiing if you contract covid in your country
-select location, date, total_cases, total_deaths, (total_deaths/total_cases)*100 as DeathPercentage
-from PortfolioProject..CovidDeaths
-Where location like '%india'
-order by 1,2
+/* =========================================================
+   2. Select Required Columns
+========================================================= */
+SELECT 
+    location,
+    date,
+    total_cases,
+    total_deaths,
+    population
+FROM PortfolioProject.dbo.CovidDeaths
+ORDER BY location, date;
 
 
--- Looking at the total cases Vs Population
--- shows what percentage of population got covid
-select location, date,population, total_cases, (total_cases/population)*100 as PercentPopulationInfected
-from PortfolioProject..CovidDeaths
--- Where location like '%india'
-order by 1,2
+/* =========================================================
+   3. Total Cases vs Total Deaths
+   Likelihood of dying if infected with COVID
+========================================================= */
+SELECT 
+    location,
+    date,
+    total_cases,
+    total_deaths,
+    (total_deaths / NULLIF(total_cases, 0)) * 100 AS DeathPercentage
+FROM PortfolioProject.dbo.CovidDeaths
+WHERE location LIKE '%India%'
+ORDER BY location, date;
 
 
--- Looking at countries with hightes infection rate compared to population
-select location,population, max(total_cases) as highestInfectionCount, Max((total_cases/population))*100 as PercentPopulationInfected
-from PortfolioProject.dbo.CovidDeaths
-Group by location,population
-order by 4 desc
+/* =========================================================
+   4. Total Cases vs Population
+   Percentage of population infected
+========================================================= */
+SELECT 
+    location,
+    date,
+    population,
+    total_cases,
+    (total_cases / NULLIF(population, 0)) * 100 AS PercentPopulationInfected
+FROM PortfolioProject.dbo.CovidDeaths
+ORDER BY location, date;
 
 
--- Showing countries with highest death count per population
-select location, Max(total_deaths) as TotalDeathCount
-from PortfolioProject.dbo.CovidDeaths
-Where continent is not null
-Group by location
-order by 2 desc
+/* =========================================================
+   5. Countries with Highest Infection Rate
+========================================================= */
+SELECT 
+    location,
+    population,
+    MAX(total_cases) AS HighestInfectionCount,
+    MAX((total_cases / NULLIF(population, 0)) * 100) AS PercentPopulationInfected
+FROM PortfolioProject.dbo.CovidDeaths
+GROUP BY location, population
+ORDER BY PercentPopulationInfected DESC;
 
 
-
--- let's break things down by continent
--- showing the continents with the hightes death count per population
-select continent, Max(total_deaths) as TotalDeathCount
-from PortfolioProject.dbo.CovidDeaths
-Where continent is null
-Group by continent
-order by 2 desc
-
-
-
--- Global Numbers
-select sum(new_cases) as total_cases, sum(new_deaths) as total_deaths, (sum(new_deaths)/sum(new_cases))*100 as DeathPercentage
-from PortfolioProject..CovidDeaths
--- Where location like '%india'
-Where continent is not null
---group by date
-order by 1,2
+/* =========================================================
+   6. Countries with Highest Death Count
+========================================================= */
+SELECT 
+    location,
+    MAX(total_deaths) AS TotalDeathCount
+FROM PortfolioProject.dbo.CovidDeaths
+WHERE continent IS NOT NULL
+GROUP BY location
+ORDER BY TotalDeathCount DESC;
 
 
-select date, sum(new_cases), sum(new_deaths)--, (total_deaths/total_cases)*100 as DeathPercentage
-from PortfolioProject..CovidDeaths
--- Where location like '%india'
-Where continent is not null
-group by date
-order by 1,2
+/* =========================================================
+   7. Continents with Highest Death Count
+========================================================= */
+SELECT 
+    continent,
+    MAX(total_deaths) AS TotalDeathCount
+FROM PortfolioProject.dbo.CovidDeaths
+WHERE continent IS NOT NULL
+GROUP BY continent
+ORDER BY TotalDeathCount DESC;
 
 
-Select SUM(new_cases) as TotalNewCases, sum(new_deaths) as TotalNewDeaths, (sUM(new_deaths)/sum(new_cases))*100 as PercDeath
-from PortfolioProject.dbo.CovidDeaths
-where continent is not null
+/* =========================================================
+   8. Global Numbers
+========================================================= */
+SELECT 
+    SUM(new_cases) AS TotalCases,
+    SUM(new_deaths) AS TotalDeaths,
+    (SUM(new_deaths) / NULLIF(SUM(new_cases), 0)) * 100 AS DeathPercentage
+FROM PortfolioProject.dbo.CovidDeaths
+WHERE continent IS NOT NULL;
 
 
-
--- Looking at Total population vs vaccinations
-
-select dea.continent, dea.location, dea.date, dea.population, cast(vac.new_vaccinations as float) as newVac,
-		sum(cast(vac.new_vaccinations as float)) over (partition by dea.location order by dea.location,
-		dea.date) as RollingPeopleVaccinated
-from PortfolioProject..CovidDeaths as dea
-join PortfolioProject..CovidVaccinations as vac
-	on dea.location = vac.location
-	and dea.date = vac.date
-where dea.continent is not null
-order by 2,3
-
-
--- USE CTE
-
-With PopVsVac(Continent,Location,Date,Population,New_Vaccinations, RollingPeopleVaccinated)
-as
-(
-select dea.continent, dea.location, dea.date, dea.population, cast(vac.new_vaccinations as float) as newVac,
-		sum(cast(vac.new_vaccinations as float)) over (partition by dea.location order by dea.location,
-		dea.date) as RollingPeopleVaccinated
-from PortfolioProject..CovidDeaths as dea
-join PortfolioProject..CovidVaccinations as vac
-	on dea.location = vac.location
-	and dea.date = vac.date
-where dea.continent is not null)
-
-Select *, (RollingPeopleVaccinated/Population)*100
-from PopVsVac
+/* =========================================================
+   9. Global Daily Numbers
+========================================================= */
+SELECT 
+    date,
+    SUM(new_cases) AS DailyCases,
+    SUM(new_deaths) AS DailyDeaths,
+    (SUM(new_deaths) / NULLIF(SUM(new_cases), 0)) * 100 AS DeathPercentage
+FROM PortfolioProject.dbo.CovidDeaths
+WHERE continent IS NOT NULL
+GROUP BY date
+ORDER BY date;
 
 
+/* =========================================================
+   10. Total Population vs Vaccinations
+   Rolling count of vaccinated people
+========================================================= */
+SELECT 
+    dea.continent,
+    dea.location,
+    dea.date,
+    dea.population,
+    CAST(vac.new_vaccinations AS FLOAT) AS NewVaccinations,
+    SUM(CAST(vac.new_vaccinations AS FLOAT)) 
+        OVER (
+            PARTITION BY dea.location 
+            ORDER BY dea.date
+        ) AS RollingPeopleVaccinated
+FROM PortfolioProject.dbo.CovidDeaths dea
+JOIN PortfolioProject.dbo.CovidVaccinations vac
+    ON dea.location = vac.location
+   AND dea.date = vac.date
+WHERE dea.continent IS NOT NULL
+ORDER BY dea.location, dea.date;
 
 
--- Temp Table
-
-Drop table if exists #PercentPopulationVaccinated
-Create Table #PercentPopulationVaccinated
-(Continent nvarchar(255),
-Locatoin nvarchar(255),
-Date datetime,
-population numeric,
-New_vaccination numeric,
-RollingPeopleVaccinated numeric
+/* =========================================================
+   11. CTE for Vaccination Percentage
+========================================================= */
+WITH PopVsVac AS (
+    SELECT 
+        dea.continent,
+        dea.location,
+        dea.date,
+        dea.population,
+        CAST(vac.new_vaccinations AS FLOAT) AS NewVaccinations,
+        SUM(CAST(vac.new_vaccinations AS FLOAT)) 
+            OVER (
+                PARTITION BY dea.location 
+                ORDER BY dea.date
+            ) AS RollingPeopleVaccinated
+    FROM PortfolioProject.dbo.CovidDeaths dea
+    JOIN PortfolioProject.dbo.CovidVaccinations vac
+        ON dea.location = vac.location
+       AND dea.date = vac.date
+    WHERE dea.continent IS NOT NULL
 )
 
-
-Insert into #PercentPopulationVaccinated
-select dea.continent, dea.location, dea.date, dea.population, cast(vac.new_vaccinations as float) as newVac,
-		sum(cast(vac.new_vaccinations as float)) over (partition by dea.location order by dea.location,
-		dea.date) as RollingPeopleVaccinated
-from PortfolioProject..CovidDeaths as dea
-join PortfolioProject..CovidVaccinations as vac
-	on dea.location = vac.location
-	and dea.date = vac.date
---where dea.continent is not null
-
-Select *, (RollingPeopleVaccinated/Population)*100
-from #PercentPopulationVaccinated
+SELECT *,
+       (RollingPeopleVaccinated / NULLIF(population, 0)) * 100 AS VaccinationPercentage
+FROM PopVsVac;
 
 
+/* =========================================================
+   12. Temp Table for Vaccination Percentage
+========================================================= */
+DROP TABLE IF EXISTS #PercentPopulationVaccinated;
 
--- Creating View to store data for later visualization
+CREATE TABLE #PercentPopulationVaccinated (
+    Continent NVARCHAR(255),
+    Location NVARCHAR(255),
+    Date DATETIME,
+    Population NUMERIC,
+    NewVaccinations NUMERIC,
+    RollingPeopleVaccinated NUMERIC
+);
 
-Create view PercentPopulationVaccinated as
-select dea.continent, dea.location, dea.date, dea.population, cast(vac.new_vaccinations as float) as newVac,
-		sum(cast(vac.new_vaccinations as float)) over (partition by dea.location order by dea.location,
-		dea.date) as RollingPeopleVaccinated
-from PortfolioProject..CovidDeaths as dea
-join PortfolioProject..CovidVaccinations as vac
-	on dea.location = vac.location
-	and dea.date = vac.date
-where dea.continent is not null
---order by 2,3
+INSERT INTO #PercentPopulationVaccinated
+SELECT 
+    dea.continent,
+    dea.location,
+    dea.date,
+    dea.population,
+    CAST(vac.new_vaccinations AS FLOAT) AS NewVaccinations,
+    SUM(CAST(vac.new_vaccinations AS FLOAT)) 
+        OVER (
+            PARTITION BY dea.location 
+            ORDER BY dea.date
+        ) AS RollingPeopleVaccinated
+FROM PortfolioProject.dbo.CovidDeaths dea
+JOIN PortfolioProject.dbo.CovidVaccinations vac
+    ON dea.location = vac.location
+   AND dea.date = vac.date
+WHERE dea.continent IS NOT NULL;
+
+SELECT *,
+       (RollingPeopleVaccinated / NULLIF(Population, 0)) * 100 AS VaccinationPercentage
+FROM #PercentPopulationVaccinated;
 
 
-select*
-from PercentPopulationVaccinated
+/* =========================================================
+   13. Create View for Visualization
+========================================================= */
+CREATE VIEW PercentPopulationVaccinated AS
+SELECT 
+    dea.continent,
+    dea.location,
+    dea.date,
+    dea.population,
+    CAST(vac.new_vaccinations AS FLOAT) AS NewVaccinations,
+    SUM(CAST(vac.new_vaccinations AS FLOAT)) 
+        OVER (
+            PARTITION BY dea.location 
+            ORDER BY dea.date
+        ) AS RollingPeopleVaccinated
+FROM PortfolioProject.dbo.CovidDeaths dea
+JOIN PortfolioProject.dbo.CovidVaccinations vac
+    ON dea.location = vac.location
+   AND dea.date = vac.date
+WHERE dea.continent IS NOT NULL;
+
+
+/* =========================================================
+   14. View Output
+========================================================= */
+SELECT *
+FROM PercentPopulationVaccinated;
